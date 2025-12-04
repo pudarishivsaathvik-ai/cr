@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SaathvikChatGPT</title>
+<style>
+  body { margin:0; font-family: Arial; background:#0f1724; color:#e6eef8; display:flex; height:100vh; }
+  .chat-main { flex:1; display:flex; flex-direction:column; padding:12px; }
+  .messages { flex:1; overflow-y:auto; margin-bottom:12px; padding-right:6px; }
+  .msg { padding:10px; border-radius:10px; margin:6px 0; max-width:80%; word-wrap:break-word; }
+  .user { background: linear-gradient(135deg,#7c3aed,#06b6d4); color:white; margin-left:auto; }
+  .bot { background: rgba(255,255,255,0.03); color:#94a3b8; margin-right:auto; }
+  .input-container { display:flex; gap:8px; }
+  .input-container input { flex:1; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:transparent; color:inherit; }
+  .input-container button { padding:10px 16px; border-radius:8px; border:none; background:#10b981; color:black; cursor:pointer; }
+  .resources { width:300px; background:#0b1220; padding:12px; overflow-y:auto; }
+  .resources h2 { margin-top:0; text-align:center; color:#3b82f6; }
+  .resources h3 { margin:4px 0; }
+  .resources a { color:#3b82f6; text-decoration:none; }
+  .resources a:hover { text-decoration:underline; }
+  .tts-buttons { margin-top:8px; display:flex; gap:8px; justify-content:center; }
+</style>
+</head>
+<body>
+
+<div class="chat-main">
+  <div class="messages" id="messages"></div>
+  <div class="input-container">
+    <input type="text" id="userInput" placeholder="Type your query...">
+    <button id="sendBtn">Send</button>
+  </div>
+</div>
+
+<div class="resources" id="resources">
+  <h2>SaathvikChatGPT</h2>
+  <h3>Answer</h3>
+  <p id="answerText">Wikipedia summary will appear here</p>
+  <a id="answerLink" href="#" target="_blank">Read more on Wikipedia</a>
+  <div class="tts-buttons">
+    <button id="pauseBtn">Pause</button>
+    <button id="resumeBtn">Resume</button>
+  </div>
+</div>
+
+<script>
+const messagesDiv = document.getElementById('messages');
+const input = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+const answerText = document.getElementById('answerText');
+const answerLink = document.getElementById('answerLink');
+const pauseBtn = document.getElementById('pauseBtn');
+const resumeBtn = document.getElementById('resumeBtn');
+
+let utterance = null;
+
+// Add message to chat
+function addMessage(role, text){
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = text;
+  messagesDiv.appendChild(div);
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  if(role==='bot') speakText(text);
+}
+
+// Speak text using TTS
+function speakText(text){
+  window.speechSynthesis.cancel(); // Stop previous speech
+  utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'en-US';
+  utterance.rate = 1;
+  window.speechSynthesis.speak(utterance);
+}
+
+// Pause / Resume TTS
+pauseBtn.addEventListener('click', ()=>{
+  if(window.speechSynthesis.speaking && !window.speechSynthesis.paused){
+    window.speechSynthesis.pause();
+  }
+});
+resumeBtn.addEventListener('click', ()=>{
+  if(window.speechSynthesis.paused){
+    window.speechSynthesis.resume();
+  }
+});
+
+// Fetch Wikipedia summary
+async function fetchWiki(query){
+  const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if(data.extract){
+      answerText.textContent = data.extract;
+      answerLink.href = data.content_urls?.desktop?.page || '#';
+      addMessage('bot', data.extract);
+    } else {
+      answerText.textContent = "No summary found.";
+      answerLink.href = '#';
+      addMessage('bot', "No summary found.");
+    }
+  } catch(err){
+    console.error(err);
+    answerText.textContent = "Error fetching summary.";
+    answerLink.href = '#';
+    addMessage('bot', "Error fetching summary.");
+  }
+}
+
+// Send message
+async function sendMessage(){
+  const msg = input.value.trim();
+  if(!msg) return;
+  addMessage('user', msg);
+  input.value = '';
+  addMessage('bot', 'Fetching summary...');
+  await fetchWiki(msg);
+}
+
+// Event listeners
+sendBtn.addEventListener('click', sendMessage);
+input.addEventListener('keydown', e => { if(e.key==='Enter') sendMessage(); });
+</script>
+
+</body>
+</html>
+
